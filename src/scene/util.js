@@ -30,12 +30,14 @@ export function normalTexture(w, h, drawHeight, strength = 2, opts = {}) {
     drawHeight(ctx, w, h);
     const src = ctx.getImageData(0, 0, w, h).data;
     const out = ctx.createImageData(w, h);
-    const at = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+    const scale = strength / 255;
     for (let y = 0, i = 0; y < h; y++) {
+      const row = y * w, above = ((y + h - 1) % h) * w, below = ((y + 1) % h) * w;
       for (let x = 0; x < w; x++, i += 4) {
-        const dx = (at(x - 1, y) - at(x + 1, y)) * strength;
-        const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
-        const k = 127.5 / Math.hypot(dx, dy, 1);
+        const left = x === 0 ? w - 1 : x - 1, right = x === w - 1 ? 0 : x + 1;
+        const dx = (src[(row + left) * 4] - src[(row + right) * 4]) * scale;
+        const dy = (src[(below + x) * 4] - src[(above + x) * 4]) * scale;
+        const k = 127.5 / Math.sqrt(dx * dx + dy * dy + 1); // Math.hypot is several times slower
         out.data[i] = 127.5 + dx * k;
         out.data[i + 1] = 127.5 + dy * k;
         out.data[i + 2] = 127.5 + k;

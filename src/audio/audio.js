@@ -39,14 +39,16 @@ export async function createAudio() {
     trigger: (piece, velocity) => send(piece, velocity),
     setKit: (name) => send(KIT, KITS.indexOf(name)),
     setVolume: (v) => send(VOLUME, v),
-    async loadKit(name, onStep) {
+    async loadKit(name, onProgress = () => {}) {
       const kit = KITS.indexOf(name);
-      await Promise.all(sampleList(name).map(async ({ piece, file }) => {
+      const list = sampleList(name);
+      let done = 0;
+      await Promise.all(list.map(async ({ piece, file }) => {
         const response = await fetch(import.meta.env.BASE_URL + file);
         const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
         const pcm = trimAttack(buffer.getChannelData(0), ctx.sampleRate).slice();
         node.port.postMessage({ kit, piece, pcm }, [pcm.buffer]);
-        onStep?.();
+        onProgress(++done / list.length);
       }));
     },
     /** Milliseconds between the audio thread and the speakers, as reported by the browser. */

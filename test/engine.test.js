@@ -73,17 +73,21 @@ test('64 voices render far faster than real time', () => {
   assert.ok(perBlock < 0.27, `${perBlock} ms per block of 2.67 ms`);
 });
 
-test('every listed sample exists and starts within 1.1 ms after trimming', () => {
+test('every listed sample exists', () => {
   for (const kit of KITS) {
     for (const { file } of sampleList(kit)) {
       const url = new URL(`../public/${file}`, import.meta.url);
       assert.ok(existsSync(url), file);
-      const wav = readFileSync(url);
-      const at = wav.indexOf('data') + 8;
-      const pcm = Float32Array.from({ length: (wav.length - at) >> 1 }, (_, i) => wav.readInt16LE(at + i * 2) / 32768);
-      const out = trimAttack(pcm, 48000);
-      const peak = out.reduce((m, s) => Math.max(m, Math.abs(s)), 0);
-      assert.ok(out.findIndex((s) => Math.abs(s) >= peak * 0.1) <= 53, file);
+      assert.equal(readFileSync(url).toString('latin1', 0, 4), 'fLaC', file);
     }
   }
+});
+
+test('a late attack is brought to 1 ms from the start', () => {
+  // 13 ms of faint noise, as on some recordings, then a decaying hit
+  const pcm = Float32Array.from({ length: 9600 }, (_, i) => (i < 624 ? 0.004 * Math.sin(i) : Math.exp((624 - i) / 2000)));
+  const out = trimAttack(pcm, 48000);
+  assert.equal(out.length, 9600 - 624 + 48);
+  assert.equal(out.findIndex((s) => s >= 0.1), 48);
+  assert.equal(out[48], 1);
 });

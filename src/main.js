@@ -1,6 +1,5 @@
-import { DEFAULT_KEYS, KITS, PIECES } from './layout.js';
+import { DEFAULT_KEYS, PIECES } from './layout.js';
 import { createAudio } from './audio/audio.js';
-import { sampleList } from './audio/samples.js';
 import { createUI } from './ui.js';
 
 const STORE = 'tapdrums.keys';
@@ -87,17 +86,17 @@ canvas.addEventListener('pointerdown', (event) => {
 const size = () => ({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio });
 addEventListener('resize', () => worker.postMessage({ type: 'resize', ...size() }));
 
-// The loading bar counts finished work: half for the samples, half for the scene (script, models, one step per room).
-const steps = { samples: 0, scene: 0 };
-function step(part) {
-  steps[part]++;
-  ui.setProgress((steps.samples / sampleList('rock').length + steps.scene / (2 + KITS.length)) / 2);
+// The loading bar follows the real work: the scene takes most of the time, the samples the rest.
+const loaded = { scene: 0, samples: 0 };
+function progress(what, part) {
+  loaded[what] = part;
+  ui.setProgress(loaded.scene * 0.75 + loaded.samples * 0.25);
 }
 
 const sceneReady = new Promise((resolve) => {
   worker.onmessage = ({ data }) => {
-    if (data.type === 'step') step('scene');
-    if (data.type === 'ready') resolve();
+    if (data.type === 'progress') progress('scene', data.part);
+    if (data.type === 'ready') { progress('scene', 1); resolve(); }
     if (data.type === 'hitmap') hitMap = data.map;
     if (data.type === 'fps') fps = data.fps;
   };
@@ -110,7 +109,7 @@ ui.setKit(style);
 ui.setKeys(keys);
 ui.setReady(false);
 audio = await createAudio();
-await Promise.all([sceneReady, audio.loadKit('rock', () => step('samples'))]);
+await Promise.all([sceneReady, audio.loadKit('rock', (part) => progress('samples', part))]);
 ui.setReady(true);
 await Promise.all(['metal', 'jazz'].map((name) => audio.loadKit(name)));
 

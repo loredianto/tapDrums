@@ -14,6 +14,20 @@ import { createEnv as jazz } from './env-jazz.js';
 
 const ENVS = { rock, metal, jazz };
 
+// The number of lights is part of a shader. Unlit ones fill every room up to the same count, so that the rooms share
+// their shaders instead of having one version each.
+// A light that does not reach a pixel is skipped there, so the extra ones cost nothing while playing.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin
+  .replaceAll('RE_Direct( directLight,', 'if ( directLight.color != vec3( 0. ) ) RE_Direct( directLight,')
+  .replace('RE_Direct_RectArea( rectAreaLight,', 'if ( rectAreaLight.color != vec3( 0. ) ) RE_Direct_RectArea( rectAreaLight,');
+const LIGHTS = { SpotLight: 3, PointLight: 2, RectAreaLight: 2, HemisphereLight: 1 };
+function levelLights(group) {
+  for (const [type, count] of Object.entries(LIGHTS)) {
+    const missing = count - group.getObjectsByProperty('type', type).length;
+    for (let i = 0; i < missing; i++) group.add(new THREE[type](0x000000, 0));
+  }
+}
+
 // Tone mapping, grade, vignette and grain in one pass.
 const FINISH = {
   uniforms: { tDiffuse: { value: null }, exposure: { value: 1 }, purity: { value: 0 }, time: { value: 0 }, aspect: { value: 1 } },
@@ -45,8 +59,9 @@ const FINISH = {
 /**
  * The whole 3D world. `render(t)` depends only on t and on the hits received,
  * so the same code serves the live app (in a worker) and the offline promo video.
+ * `onProgress` receives the part already loaded, from 0 to 1.
  */
-export async function createStage(canvas, handUrl) {
+export async function createStage(canvas, handUrl, onProgress = () => {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false, stencil: false });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -54,31 +69,18 @@ export async function createStage(canvas, handUrl) {
   RectAreaLightUniformsLib.init();
 
   const camera = new THREE.PerspectiveCamera(68, 1, 0.03, 40);
+  const hands = createDrummer(handUrl); // downloads while the drums are being built
   const kit = createKit();
-  const drummer = await createDrummer(handUrl);
+  const drummer = await hands;
   const labels = createLabels();
   const actors = new THREE.Group();
   actors.add(kit.group, drummer.group);
   const overlay = new THREE.Scene();
   overlay.add(labels.group);
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const worlds = {};
-  for (const style of KITS) {
-    const env = ENVS[style]();
-    const scene = new THREE.Scene();
-    scene.background = env.background;
-    scene.add(env.group);
-    env.update(0, 0.3, 0);
-    // Chrome and cymbals reflect the actual room around them.
-    scene.environment = pmrem.fromScene(scene, 0.015, 0.05, 30, { position: new THREE.Vector3(0, 0.95, -0.3) }).texture;
-    scene.fog = env.fog;
-    worlds[style] = { env, scene };
-  }
-
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
   const composer = new EffectComposer(renderer, target);
-  const renderPass = new RenderPass(worlds.rock.scene, camera);
+  const renderPass = new RenderPass(null, camera);
   const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.5, 1.25);
   // Only what exceeds the threshold glows, measured on the strongest channel: the stock filter lets whole
   // bright surfaces through (a grey veil over the picture) and ignores saturated red and blue lights.
@@ -94,6 +96,7 @@ export async function createStage(canvas, handUrl) {
   composer.addPass(bloom);
   composer.addPass(finish);
 
+  const worlds = {};
   let style;
   let cut = -10; // time of the last change of environment
   let kick = -10;
@@ -214,13 +217,73 @@ export async function createStage(canvas, handUrl) {
     },
 
     /** Draws every environment once: no shader compilation or upload can stall the first hit. */
-    warmUp(onStep) {
+    warmUp() {
       for (const name of KITS) {
         stage.setStyle(name);
         stage.render(0);
-        onStep?.();
       }
     },
   };
+
+  // Shaders are most of the loading time. Each room gets a black reflection first, which makes its shaders the
+  // final ones, and the browser compiles them all in parallel while the next rooms are being built.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const black = pmrem.fromScene(new THREE.Scene()).texture;
+  onProgress(0.05);
+  for (const [i, name] of KITS.entries()) {
+    const env = ENVS[name]();
+    const scene = new THREE.Scene();
+    scene.background = env.background;
+    scene.fog = env.fog;
+    scene.environment = black;
+    scene.add(env.group);
+    levelLights(scene);
+    worlds[name] = { env, scene };
+    stage.setStyle(name);
+    renderer.setRenderTarget(target); // the output format is part of a shader
+    renderer.compile(scene, camera);
+    onProgress(0.05 + 0.2 * (i + 1) / KITS.length);
+  }
+  const { programs } = renderer.info;
+  for (let ready = 0; ready < programs.length;) {
+    if (programs[ready].isReady()) onProgress(0.25 + 0.15 * ++ready / programs.length);
+    else await new Promise((resolve) => setTimeout(resolve, 4));
+  }
+
+  // The driver completes a shader when it first draws with it, once for the reflections (one sample per pixel)
+  // and once for the picture (four). One object at a time, so that the wait is many short ones.
+  const single = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  const everything = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+  everything.position.set(0, 1, 20);
+  for (const [i, name] of KITS.entries()) {
+    stage.setStyle(name);
+    const { scene } = worlds[name];
+    const objects = [];
+    scene.traverse((o) => { if (o.material) objects.push(o); });
+    for (const o of objects) o.layers.set(1); // hidden
+    for (const [n, o] of objects.entries()) {
+      o.layers.set(0);
+      for (const output of [single, target]) {
+        renderer.setRenderTarget(output);
+        renderer.render(scene, everything);
+      }
+      o.layers.set(1);
+      onProgress(0.4 + 0.5 * (i + (n + 1) / objects.length) / KITS.length);
+    }
+    for (const o of objects) o.layers.set(0);
+  }
+  renderer.setRenderTarget(null);
+  single.dispose();
+
+  // Chrome and cymbals reflect the actual room around them, without its fog.
+  actors.removeFromParent();
+  for (const [i, { env, scene }] of Object.values(worlds).entries()) {
+    const { density } = env.fog;
+    env.fog.density = 0;
+    env.update(0, 0.3, 0);
+    scene.environment = pmrem.fromScene(scene, 0.015, 0.05, 30, { position: new THREE.Vector3(0, 0.95, -0.3) }).texture;
+    env.fog.density = density;
+    onProgress(0.9 + 0.1 * (i + 1) / KITS.length);
+  }
   return stage;
 }

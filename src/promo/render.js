@@ -99,7 +99,11 @@ export async function createPromo(width = 1080, height = 1920) {
   /** Renders everything and returns the bytes of an MP4 file. */
   async function encode(samples, onProgress = () => {}) {
     const wasm = await (await fetch(wasmUrl)).arrayBuffer();
-    const mix = await mixPromo(wasm, async (path) => (await fetch(`/${path}`)).arrayBuffer());
+    const decoder = new OfflineAudioContext(1, 1, RATE);
+    const mix = await mixPromo(wasm, async (path) => {
+      const file = await (await fetch(`/${path}`)).arrayBuffer();
+      return (await decoder.decodeAudioData(file)).getChannelData(0);
+    });
     const sound = new AudioBuffer({ length: mix.left.length, numberOfChannels: 2, sampleRate: RATE });
     sound.copyToChannel(mix.left, 0);
     sound.copyToChannel(mix.right, 1);

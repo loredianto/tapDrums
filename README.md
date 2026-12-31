@@ -78,5 +78,5 @@ runs the tests of the audio engine.
 ## License
 
 - **Code, music and video:** [0BSD](LICENSE). Do what you want with it, no attribution needed.
-- **Drum samples** (`public/kits/`): from [AVL Drumkits](http://www.bandshed.net/avldrumkits/) by Glen MacArthur, [CC BY-SA 3.0](licenses/avl-drumkits/). They were converted to 48 kHz mono and cut. If you redistribute or modify the samples you must credit the author and keep the same license; music you make with them is yours.
+- **Drum samples** (`public/kits/`): from [AVL Drumkits](http://www.bandshed.net/avldrumkits/) by Glen MacArthur, [CC BY-SA 3.0](licenses/avl-drumkits/). They were converted to 48 kHz mono, cut, and stored as FLAC. If you redistribute or modify the samples you must credit the author and keep the same license; music you make with them is yours.
 - **Hand model** (`public/models/right.glb`): from the [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles), [MIT](licenses/webxr-hands/LICENSE.md).

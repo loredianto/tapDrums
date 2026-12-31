@@ -156,7 +156,7 @@ body {
   background: var(--accent);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 300ms ease-out;
+  transition: transform 400ms ease-out;
 }
 
 .td-ui .td-start-btn {

@@ -31,14 +31,13 @@ function loop() {
 
 const handlers = {
   async init({ canvas, handUrl, ...rest }) {
-    const step = () => postMessage({ type: 'step' });
-    step(); // this script has arrived
+    const progress = (part) => postMessage({ type: 'progress', part });
+    progress(0.05); // this script has arrived
     size = rest;
-    stage = await createStage(canvas, handUrl);
-    step();
+    stage = await createStage(canvas, handUrl, (part) => progress(0.05 + part * 0.85));
     applySize();
     stage.labels.setKeys(rest.keys);
-    stage.warmUp(step);
+    stage.warmUp();
     stage.setStyle(rest.style);
     stage.render(now());
     sendHitMap();
