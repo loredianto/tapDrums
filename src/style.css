@@ -126,8 +126,40 @@ body {
   text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7);
 }
 
-.td-ui .td-start-btn {
+.td-launch {
+  display: grid;
+  place-items: center;
   margin-top: 32px;
+}
+
+.td-launch > * {
+  grid-area: 1 / 1;
+  transition: opacity 200ms ease-out;
+}
+
+[data-ready="false"] .td-start-btn,
+[data-ready="true"] .td-progress {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.td-progress {
+  width: min(280px, 70vw);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule-strong);
+  overflow: hidden;
+}
+
+.td-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 300ms ease-out;
+}
+
+.td-ui .td-start-btn {
   padding: 13px 32px;
   border: 1px solid rgba(243, 239, 232, 0.9);
   border-radius: 3px;
@@ -137,7 +169,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.02em;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+  transition: opacity 200ms ease-out, background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
 
 .td-start-btn:hover:not(:disabled) {
@@ -147,11 +179,6 @@ body {
 
 .td-start-btn:active:not(:disabled) {
   transform: translateY(1px);
-}
-
-.td-start-btn:disabled {
-  opacity: 0.55;
-  cursor: wait;
 }
 
 .td-headphone-note {

@@ -214,10 +214,11 @@ export async function createStage(canvas, handUrl) {
     },
 
     /** Draws every environment once: no shader compilation or upload can stall the first hit. */
-    warmUp() {
+    warmUp(onStep) {
       for (const name of KITS) {
         stage.setStyle(name);
         stage.render(0);
+        onStep?.();
       }
     },
   };

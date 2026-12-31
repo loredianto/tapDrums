@@ -98,7 +98,16 @@ export function createUI(root, handlers = {}) {
   startBtn.type = 'button';
   const note = el('p', 'td-headphone-note', 'Headphones on. Wired ones: Bluetooth adds lag.');
 
-  startScreen.append(heroTitle, tagline, startBtn, note);
+  // The bar and the button share one place: the button takes over when everything is loaded.
+  const progress = el('div', 'td-progress');
+  progress.setAttribute('role', 'progressbar');
+  progress.setAttribute('aria-label', 'Loading');
+  const progressFill = el('div', 'td-progress-fill');
+  progress.append(progressFill);
+  const launch = el('div', 'td-launch');
+  launch.append(progress, startBtn);
+
+  startScreen.append(heroTitle, tagline, launch, note);
 
   function startApp() {
     if (started || !ready) return;
@@ -454,8 +463,12 @@ export function createUI(root, handlers = {}) {
     ready = Boolean(isReady);
     root.dataset.ready = ready ? 'true' : 'false';
     startBtn.disabled = !ready;
-    startBtn.setAttribute('aria-busy', ready ? 'false' : 'true');
-    startBtn.textContent = ready ? 'Start playing' : 'Loading\u2026';
+  }
+
+  /** @param {number} part loaded so far, 0 to 1 */
+  function setProgress(part) {
+    progress.setAttribute('aria-valuenow', Math.round(part * 100));
+    progressFill.style.transform = `scaleX(${part})`;
   }
 
   setKeys(DEFAULT_KEYS);
@@ -465,6 +478,7 @@ export function createUI(root, handlers = {}) {
     setKeys,
     setStats,
     setReady,
+    setProgress,
     get remapping() {
       return remappingPiece;
     },
