@@ -1,0 +1,21 @@
+{
+  "name": "tapdrums",
+  "version": "2.0.0",
+  "description": "Play a 3D acoustic drum kit in the browser, from the drummer's point of view.",
+  "license": "0BSD",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "mediabunny": "^1.66.8",
+    "vite": "^8.4.6"
+  }
+}

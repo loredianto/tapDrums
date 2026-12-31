@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TapDrums promo renderer</title>
+  <style>
+    body { margin: 0; display: grid; place-items: center; min-height: 100vh; background: #08090d; color: #eee; font: 16px system-ui; }
+    canvas { height: 80vh; } button { font: inherit; padding: 10px 18px; }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <button id="go" disabled>Loading…</button>
+  <script type="module">
+    import { createPromo } from '/src/promo/render.js';
+
+    const query = new URLSearchParams(location.search);
+    const promo = await createPromo(Number(query.get('w')) || 1080, Number(query.get('h')) || 1920);
+    const view = document.getElementById('view'), go = document.getElementById('go');
+    view.width = promo.canvas.width;
+    view.height = promo.canvas.height;
+    const show = () => view.getContext('2d').drawImage(promo.canvas, 0, 0);
+    promo.frame(30, 8);
+    show();
+    go.disabled = false;
+    go.textContent = 'Render video';
+    go.onclick = async () => {
+      go.disabled = true;
+      const bytes = await promo.encode(Number(query.get('samples')) || 32, (p) => { show(); go.textContent = `${Math.round(p * 100)}%`; });
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: 'tapdrums-promo.mp4' });
+      link.click();
+      go.textContent = 'Done';
+      window.result = bytes;
+    };
+    window.promo = promo;
+    window.show = show;
+  </script>
+</body>
+</html>
