@@ -2,6 +2,8 @@
 
 Your keyboard is a drum kit. TapDrums runs in the browser: you see the kit, your hands and the sticks in 3D from a camera on the drummer's chest, and you play with the computer keyboard.
 
+**[Play it now](https://loredianto.github.io/tapDrums/)**
+
 ![TapDrums, rock studio](docs/rock.jpg)
 
 | Metal | Jazz |
@@ -51,7 +53,7 @@ Keys are physical positions, so they work the same on every keyboard language. Y
 Everything else gives way to the time between the key and the sound.
 
 - **C on the audio thread.** The sampler (`engine/tapdrums.c`) is compiled to a 2.6 KB WebAssembly module and runs inside an `AudioWorklet`, with SIMD mixing and no allocation while it plays. 64 voices take about 0.1% of the time available for a block.
-- **Lock-free path.** A key press writes to a ring buffer in shared memory, and the audio thread reads it at the start of its next block (128 frames, 2.7 ms at 48 kHz). If the page is not cross-origin isolated it falls back to a message port.
+- **Lock-free path.** A key press writes to a ring buffer in shared memory, and the audio thread reads it at the start of its next block (128 frames, 2.7 ms at 48 kHz). If the page is not cross-origin isolated, as on GitHub Pages, it falls back to a message port.
 - **Rendering on its own thread.** All the WebGL work happens in a worker with an `OffscreenCanvas`, so a slow frame can never delay a key press. The resolution drops by itself when the frame rate does.
 - **Trimmed samples.** Some recordings had up to 13 ms of near silence before the attack; it is removed at load time.
 
